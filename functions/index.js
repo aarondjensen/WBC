@@ -10,12 +10,15 @@
 // All triggers use onDocumentWritten so we can inspect before+after state
 // for transition detection (fire only on the real event, not on every save).
 //
-// Credentials: admin.initializeApp() picks up the service account
+// Credentials: initializeApp() picks up the service account
 // automatically in the Cloud Functions runtime — no env keys to manage.
 //
 // Deploy: `firebase deploy --only functions` from repo root.
 
-const admin = require("firebase-admin");
+const { initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { defineSecret } = require("firebase-functions/params");
@@ -33,9 +36,9 @@ const APPLE_KEY_ID = "RHPWSCB2HT";
 // primary App ID is this same identifier, so it signs a valid client secret.
 const APPLE_CLIENT_ID = "com.wannabecup.app";
 
-admin.initializeApp();
-const db = admin.firestore();
-const messaging = admin.messaging();
+initializeApp();
+const db = getFirestore();
+const messaging = getMessaging();
 
 // ─── Which tournament ───────────────────────────────────────────────────
 // This used to be `const TOURNAMENT_ID = "wbc_2026"`, and it was wrong the
@@ -483,7 +486,7 @@ exports.offerAuthPairing = onCall(async (request) => {
   const uid = request.auth.uid;
   let token;
   try {
-    token = await admin.auth().createCustomToken(uid);
+    token = await getAuth().createCustomToken(uid);
   } catch (err) {
     // ── The one that will bite, and what it looks like ──────────────
     // createCustomToken signs a JWT, and on Cloud Functions v2 that is done by
