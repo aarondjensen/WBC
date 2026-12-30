@@ -41,7 +41,7 @@ import { EditionSwitcher } from "./EditionSwitcher";
 // canManage={false} on the switcher: this screen belongs to somebody who has
 // not claimed a name yet, and creating or cloning a tournament is not
 // something they should be able to reach from it.
-export function ClaimScreen({ fbUser, candidates, onClaim, onCancel, busyId, locked = false, tournamentName = "" }) {
+export function ClaimScreen({ fbUser, candidates, onClaim, onCancel, busyId, locked = false, tournamentName = "", rosterEmpty = false }) {
   const email = fbUser?.email || "";
   const displayName = fbUser?.displayName || "";
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -90,7 +90,11 @@ export function ClaimScreen({ fbUser, candidates, onClaim, onCancel, busyId, loc
                 already has it. Sending him to a director to have something
                 freed up in Firebase would undo a claim that is correct. */}
             <p style={{ color: K.t2, fontSize: FS.small, margin: 0, lineHeight: 1.6 }}>
-              Every name has already been claimed &mdash; and if one of them is yours, you claimed it with the <strong style={{ color: K.t1 }}>other</strong> sign-in button. Sign out and use the one you used the first time. If that isn&rsquo;t it, ask a tournament director.
+              {rosterEmpty ? (
+                <>No players have been added to {tournamentName || "this tournament"} yet. Ask a tournament director to add you, then come back &mdash; this screen updates on its own.</>
+              ) : (
+                <>Every name has already been claimed &mdash; and if one of them is yours, you claimed it with the <strong style={{ color: K.t1 }}>other</strong> sign-in button. Sign out and use the one you used the first time. If that isn&rsquo;t it, ask a tournament director.</>
+              )}
             </p>
           </div>
         ) : (

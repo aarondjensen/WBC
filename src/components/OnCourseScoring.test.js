@@ -185,6 +185,21 @@ describe("OnCourseScoring renders", () => {
 // card — because the alternative is a permanent "waiting for pairings" on the
 // one tab a tester most wants to open. Nothing they tap here is written: see
 // lib/guestMode and the latch on the data layer.
+describe("opening a card that is already signed", () => {
+  it("shows no editing bar over a card nobody can edit", () => {
+    mount({
+      holeData: cards(18),
+      scorecardSigs: { "1_aaron_j,dave_s": { signedBy: "dave_s", signedByName: "Dave S", attestedBy: [], present: ["aaron_j", "dave_s"] } },
+    });
+    expect(rendered()).not.toMatch(/Editing hole/);
+  });
+
+  it("still shows it over a finished card that is not signed", () => {
+    mount({ holeData: cards(18) });
+    expect(rendered()).toMatch(/Editing hole/);
+  });
+});
+
 describe("OnCourseScoring for a guest", () => {
   const GUEST = { id: "guest", name: "Guest", isDirector: false, isGuest: true };
 
@@ -507,7 +522,7 @@ describe("the CTP prompt", () => {
     // The wheel is null until it is spun, so Tag stays dead — a distance
     // nobody chose must never ride onto the card looking like one they did.
     expect(screen.getByText("Tag CTP").closest("button").disabled).toBe(true);
-    expect(screen.getByText(/Spin the wheel/)).toBeTruthy();
+    expect(screen.getByText(/Spin or tap the wheel/)).toBeTruthy();
   });
 
   // R3. The buy-in list lives in Betting, so a group used to tag a man who was

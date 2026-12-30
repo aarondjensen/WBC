@@ -181,7 +181,10 @@ function PairingsEditor({ activePlayers, pairingsData, setPairings, tRounds, cou
     if (cfg.mode === "avoid_repeats") {
       const partners = buildPriorPartners(pairingsData, editRound);
       const anyPrior = Object.keys(partners).length > 0;
-      if (!anyPrior) {
+      // Nothing to separate yet in round 1 — the draw below is then simply a
+      // random one, which is what was asked for. A later round with no earlier
+      // groups on file is a gap worth stopping on.
+      if (!anyPrior && editRound > 1) {
         setGenMsg({ tone: "warn", text: `No earlier-round pairings found. Set Round ${editRound - 1} pairings first so there's something to separate.` });
         return;
       }
@@ -191,7 +194,9 @@ function PairingsEditor({ activePlayers, pairingsData, setPairings, tRounds, cou
       commitGroups(padded);
       // With foursomes (groups < 4 in count) some overlap is mathematically forced.
       const zeroPossible = numGroups >= 4;
-      if (repeats === 0) {
+      if (!anyPrior) {
+        setGenMsg({ tone: "ok", text: "Random draw — nobody has played together yet." });
+      } else if (repeats === 0) {
         setGenMsg({ tone: "ok", text: "Generated — no one repeats a partner from an earlier round." });
       } else {
         setGenMsg({ tone: "warn", text: `Generated with ${repeats} repeat pair${repeats === 1 ? "" : "s"} (the minimum possible).${zeroPossible ? "" : " Foursomes can't be fully separated across only " + numGroups + " groups — each group keeps one returning pair."}` });
@@ -515,6 +520,9 @@ function PairingsEditor({ activePlayers, pairingsData, setPairings, tRounds, cou
                     current[gi] = e.target.value;
                     setTeeTimesData(prev => ({ ...prev, [editRound]: current }));
                   }}
+                  // Groups after the first arrive pre-filled, so a tap has to
+                  // replace the time rather than type onto the end of it.
+                  onFocus={e => e.target.select()}
                   onBlur={e => { updateTeeTime(gi, e.target.value); }}
                   onKeyDown={e => { if (e.key === "Enter") { e.target.blur(); } }}
                   style={{
@@ -2641,7 +2649,7 @@ export function AdminView({ liveRounds = EMPTY_LIVE_ROUNDS, registry, activePlay
                         : "No courses yet — search above to pull one from the course database, or add it by hand."}
                     </div>
                   )}
-                  {courses.length > 0 && lib.length === 0 && (
+                  {courseSearch.trim() && courses.length > 0 && lib.length === 0 && (
                     <div style={{ padding: "9px 14px", color: K.t3, fontSize: FS.label }}>Nothing you have saved matches “{courseSearch.trim()}”.</div>
                   )}
                   {lib.length > 0 && (
@@ -3095,7 +3103,7 @@ export function AdminView({ liveRounds = EMPTY_LIVE_ROUNDS, registry, activePlay
                             )}
                             {!hasConflict && !draft._incompleteData && (draft.tee_boxes?.length || 0) < 2 && (
                               <div style={{ marginTop: 8, padding: "8px 10px", background: K.gold + ALPHA.wash, border: `1px solid ${K.gold}${ALPHA.hair}`, borderRadius: R.sm, fontSize: FS.micro, color: K.gold }}>
-                                ⚠ Only {draft.tee_boxes?.length || 0} tee box found — most courses have multiple tees. Tap <strong>+ Tee</strong> above to add Black, Blue, White, Red etc. with their ratings and slopes.
+                                ⚠ {draft.tee_boxes?.length ? "Only 1 tee box found" : "No tee boxes found"} — most courses have multiple tees. Tap <strong>+ Tee</strong> above to add Black, Blue, White, Red etc. with their ratings and slopes.
                               </div>
                             )}
                             {!hasConflict && !draft._incompleteData && (draft.tee_boxes?.length || 0) >= 2 && (

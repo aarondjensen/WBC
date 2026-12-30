@@ -41,6 +41,12 @@ describe("ClaimScreen", () => {
     expect(screen.getByText(/already been claimed/)).toBeTruthy();
   });
 
+  it("does not claim names are taken when nobody has been added yet", () => {
+    show({ candidates: [], rosterEmpty: true, tournamentName: "WBC 2027" });
+    expect(screen.getByText(/No players have been added to WBC 2027/)).toBeTruthy();
+    expect(screen.queryByText(/already been claimed/)).toBeNull();
+  });
+
   it("offers the way to another tournament, and opens the picker", () => {
     show();
     fireEvent.click(screen.getByText("Not your tournament? Switch"));

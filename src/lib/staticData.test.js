@@ -184,3 +184,21 @@ describe("mergeCourses", () => {
     expect(mergeCourses()).toEqual([]);
   });
 });
+
+describe("tees on an imported course", () => {
+  const imported = { id: "hist_1", imported_from: "data/", tee_boxes: [{ name: "Historical", rating: 71, slope: 128, par: 72 }] };
+
+  it("keeps the tee stored on the course when the collection has none", () => {
+    expect(stitchCourses([imported], [])[0].tee_boxes.map(t => t.name)).toEqual(["Historical"]);
+  });
+
+  it("prefers the collection once tees have been saved there", () => {
+    const [c] = stitchCourses([imported], [{ course_id: "hist_1", name: "Blue" }]);
+    expect(c.tee_boxes.map(t => t.name)).toEqual(["Blue"]);
+  });
+
+  it("does not revive deleted tees on a course the app saved", () => {
+    const [c] = stitchCourses([{ id: "c1", tee_boxes: [{ name: "Old" }] }], []);
+    expect(c.tee_boxes).toEqual([]);
+  });
+});

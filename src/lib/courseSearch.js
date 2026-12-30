@@ -27,6 +27,7 @@
 // course have to agree about what a tee box is, and the only way to be sure of
 // that is for them to run the same code.
 import { apiUrl } from "./apiBase";
+import { teesFor } from "./staticData";
 import { resolveTeeColor } from "./teeColors.js";
 
 export const STATE_NAMES = { AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming" };
@@ -170,7 +171,7 @@ const defaultLoadSaved = async (q, state) => {
     hole_pars: c.hole_pars || [],
     hole_handicaps: c.hole_handicaps || [],
     _source: "WBC History",
-    tee_boxes: tbRows.filter(t => t.course_id === c.id).map((t, ti) => {
+    tee_boxes: teesFor(c, tbRows).map((t, ti) => {
       // A tee box saved as 113 when the COURSE knows better is the API's "I
       // do not know" written onto a row somebody has since corrected.
       const tbSlope = parseInt(t.slope), courseSlope = parseInt(c.slope);
