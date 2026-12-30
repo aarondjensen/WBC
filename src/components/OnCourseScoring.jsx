@@ -775,6 +775,18 @@ export function OnCourseScoring({ user, players, round, tRounds, courses, holeDa
         </div>
       );
     }
+    // A finished round with no draw — every imported year — is not waiting for
+    // anybody.
+    if (finalizedRounds[round]) {
+      return (
+        <div style={{ textAlign: "center", padding: "40px 20px" }}>
+          {offRoundBanner}
+          <div style={{ fontSize: FS.jumbo, marginBottom: 12 }}>🏆</div>
+          <div style={{ fontSize: FS.lead, fontWeight: 700, color: K.t1, marginBottom: 6 }}>Round {round} is finished</div>
+          <div style={{ fontSize: FS.small, color: K.t3 }}>The scores are on the leaderboard.</div>
+        </div>
+      );
+    }
     // No draw for this round. For a player that is a wait; for a director it
     // is a job, and the job is two taps away, so say which it is.
     return (

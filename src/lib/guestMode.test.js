@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import {
   GUEST_ID, guestUser, isGuest, setGuestWrites, guestWritesLatched, writesBlocked,
+  rememberGuest, rememberedGuest,
 } from "./guestMode";
 
 // The latch is module state, so every test that touches it puts it back.
@@ -63,5 +64,26 @@ describe("writesBlocked", () => {
     setGuestWrites(false);
     expect(guestWritesLatched()).toBe(false);
     expect(writesBlocked(false)).toBe(false);
+  });
+});
+
+describe("a tour across a reload", () => {
+  it("is remembered until the guest leaves", () => {
+    const store = new Map();
+    globalThis.sessionStorage = {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, v),
+      removeItem: (k) => store.delete(k),
+    };
+    rememberGuest(true);
+    expect(rememberedGuest()).toBe(true);
+    rememberGuest(false);
+    expect(rememberedGuest()).toBe(false);
+    delete globalThis.sessionStorage;
+  });
+
+  it("is simply not remembered where storage is unavailable", () => {
+    expect(() => rememberGuest(true)).not.toThrow();
+    expect(rememberedGuest()).toBe(false);
   });
 });

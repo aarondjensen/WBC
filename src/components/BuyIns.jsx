@@ -116,7 +116,7 @@ export function BuyInPrices({ players, games, onChange }) {
     <div style={{ fontFamily: FONT }}>
       {games.map(g => (
         <div key={g.key} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 0", borderBottom: `1px solid ${K.bdr}${ALPHA.hair}` }}>
-          <span style={{ flex: 1, minWidth: 0, fontSize: FS.body, fontWeight: 700, color: K.t1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.label}</span>
+          <span style={{ flex: 1, minWidth: 0, fontSize: FS.body, fontWeight: 700, color: K.t1, lineHeight: 1.25 }}>{g.label}</span>
           <span style={{ fontSize: FS.body, fontWeight: 800, color: K.gold }}>$</span>
           <input
             type="number" inputMode="decimal" value={prices[g.key] ?? ""} placeholder="0"

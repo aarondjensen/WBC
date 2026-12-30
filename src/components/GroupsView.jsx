@@ -16,7 +16,7 @@ import { TeeColorSwatch } from "./TeeColorSwatch";
 import { isLightTee, isDarkTee } from "../lib/teeColors";
 import { calcCH } from "../lib/individualBoard";
 
-export function GroupsView({ players, round, tRounds, courses, pairingsData, teeTimesData, getPlayerTee, user }) {
+export function GroupsView({ players, round, tRounds, courses, pairingsData, teeTimesData, getPlayerTee, user, finished = false }) {
   const tr = tRounds.find(t => t.round_number === round);
   const course = tr ? courses.find(c => c.id === tr.course_id) : null;
   const groups = useMemo(() => (pairingsData || {})[round] || [], [pairingsData, round]);
@@ -175,8 +175,8 @@ export function GroupsView({ players, round, tRounds, courses, pairingsData, tee
       ) : (
         <div style={{ textAlign: "center", padding: "40px 20px" }}>
           <div style={{ fontSize: FS.jumbo, marginBottom: 12 }}>👥</div>
-          <div style={{ fontSize: FS.body, fontWeight: 700, color: K.t1, marginBottom: 6 }}>No Pairings Set</div>
-          <div style={{ fontSize: FS.small, color: K.t3 }}>Pairings will appear here once the tournament director sets them up.</div>
+          <div style={{ fontSize: FS.body, fontWeight: 700, color: K.t1, marginBottom: 6 }}>{finished ? "No Pairings on Record" : "No Pairings Set"}</div>
+          <div style={{ fontSize: FS.small, color: K.t3 }}>{finished ? `Round ${round} is finished, and its groups weren't recorded.` : "Pairings will appear here once the tournament director sets them up."}</div>
         </div>
       )}
     </div>

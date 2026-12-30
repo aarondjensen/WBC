@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, laz
 import { _app, _auth, onAuthStateChanged, doGoogleSignIn, doAppleSignIn, doSignOut, consumeRedirectResult, rememberRedirectFailure, redirectFailedBefore, deleteAccount, newPairId, offerPairing, claimPairing, USERS_COLLECTION, NATIVE_APPLE_ENABLED, APPLE_PROVIDER_ENABLED, isNativePlatform, isAndroidNative, AUTH_PROVIDERS_ENABLED, TOURNAMENT_ID, getEditionSlug, getTournamentYear, isDefaultEdition, rememberDirector, rememberSignedIn, hadAuthSession, getHomeEditionId, getActiveTournamentId } from "./firebase";
 import { readMembership, isDirectorAccount, resolveMember, setDirector, subscribeMemberships } from "./lib/accounts";
 // The fourth way in — no account, no password, no roster spot, no writes.
-import { guestUser, isGuest, setGuestWrites, GUEST_NOTICE } from "./lib/guestMode";
+import { guestUser, isGuest, setGuestWrites, rememberGuest, rememberedGuest, GUEST_NOTICE } from "./lib/guestMode";
 import { K, FS, R, ALPHA, MOTION, SHADOW, getTheme, setTheme, entranceBg } from "./theme";
 import { Toggle, SectionLabel, Card, Toast, Btn, SegmentedToggle } from "./components/ui";
 import { computeIndividualBoard, rankIndividualBoard, WD_SCORE } from "./lib/individualBoard";
@@ -418,13 +418,23 @@ export default function WBCApp() {
   // Session persistence: restore the logged-in user on relaunch so players
   // log in once per device (also needed so push can target the right person).
   const [user, setUser] = useState(() => {
-    try { const s = localStorage.getItem("wbc_user"); return s ? JSON.parse(s) : null; } catch { return null; }
+    try {
+      const s = localStorage.getItem("wbc_user");
+      if (s) return JSON.parse(s);
+    } catch { return null; }
+    return rememberedGuest() ? guestUser() : null;
   });
+  // Latched on the first render too, so a restored tour cannot write in the
+  // gap before the effect below has run.
+  useState(() => setGuestWrites(isGuest(user)));
   useEffect(() => {
     try {
       if (user && !user.isGuest) localStorage.setItem("wbc_user", JSON.stringify(user));
       else localStorage.removeItem("wbc_user");
     } catch {}
+    // Not cleared on null — that is also what the first render of a signed-in
+    // relaunch looks like. Leaving the tour clears it in handleLogout.
+    if (user) rememberGuest(!!user.isGuest);
   }, [user]);
 
   // ── The guest tour writes nothing ──
@@ -2286,6 +2296,7 @@ export default function WBCApp() {
     setClaimState(null);
     setClaimBusyId(null);
     try { await doSignOut(); } catch { /* non-fatal */ }
+    rememberGuest(false);
     setUser(null);
   }, []);
 
@@ -4021,7 +4032,7 @@ export default function WBCApp() {
             screen they left open. */}
         {view === "photos" && !isGuest(user) && <Suspense fallback={<div style={{ padding: 24, textAlign: "center", color: K.t3, fontSize: FS.small }}>Loading photos…</div>}><PhotosView items={media} year={getTournamentYear()} uid={fbUser?.uid || null} isDirector={!!user.isDirector} isGuest={!!user.isGuest} canPost={!user.isGuest && !!fbUser?.uid && photoUploadsAllowed(photoConfig)} uploadsBlockedReason={photoUploadsAllowed(photoConfig) ? "" : uploadsDisabledReason(photoConfig)} onUpload={onUploadPhoto} onDelete={onDeletePhoto} notify={notify} /></Suspense>}
         {view === "skins" && <Suspense fallback={<div style={{ padding: 24, textAlign: "center", color: K.t3, fontSize: FS.small }}>Loading betting…</div>}><BettingView players={allPlayers} round={round} tRounds={tRounds} courses={courseList} holeData={holeData} ctpData={ctpData} onSetCtp={onSetCtp} ctpChain={ctpChain} user={user} numRounds={numRounds} getPlayerTee={getPlayerTee} getPlayerCH={getPlayerCH} sideGames={sideGames} onUpdateSideGames={onUpdateSideGames} marketBets={marketBets} onSaveMarketBet={onSaveMarketBet} leaderboard={getLeaderboard} finalizedRounds={finalizedRounds} pairingsData={pairingsData} firstTeeAt={firstTeeAt} marketNudge={marketNudge} teeTimesData={teeTimesData} roundDates={roundDates} inactivePlayers={inactivePlayers} onAddMarketOutsider={user.isDirector ? onAddMarketOutsider : undefined} sideBets={sideBets} authUid={fbUser?.uid || null} onAddSideBet={onAddSideBet} onEditSideBet={onEditSideBet} onDeleteSideBet={onDeleteSideBet} onSettleSideBet={onSettleSideBet} /></Suspense>}
-        {view === "groups" && <Suspense fallback={<div style={{ padding: 24, textAlign: "center", color: K.t3, fontSize: FS.small }}>Loading pairings…</div>}><GroupsView players={activePlayers} round={round} tRounds={tRounds} courses={courseList} pairingsData={pairingsData} teeTimesData={teeTimesData} getPlayerTee={getPlayerTee} user={user} /></Suspense>}
+        {view === "groups" && <Suspense fallback={<div style={{ padding: 24, textAlign: "center", color: K.t3, fontSize: FS.small }}>Loading pairings…</div>}><GroupsView players={activePlayers} round={round} tRounds={tRounds} courses={courseList} pairingsData={pairingsData} teeTimesData={teeTimesData} getPlayerTee={getPlayerTee} user={user} finished={!!finalizedRounds[round]} /></Suspense>}
         {/* The scramble's console. Director-only, and gated on the same flag
             the Admin tab is: the menu row that leads here is only drawn for a
             director (components/MoreMenu), and `view` survives a sign-out, so

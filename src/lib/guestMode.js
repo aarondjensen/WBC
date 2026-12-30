@@ -55,6 +55,23 @@ export const GUEST_NOTICE = "Guest preview — nothing you tap is saved.";
 // Set from App.jsx whenever the signed-in user changes, cleared for everybody
 // who is not a guest. Module-level rather than React state because the thing
 // asking is `db`, which is imported by everything and rendered by nothing.
+// ── Still browsing after a reload ──────────────────────────────────
+// Switching tournaments hard-reloads, which used to drop a guest back on the
+// sign-in screen for having looked at last year. Kept in sessionStorage so it
+// lasts exactly as long as the app is open: a cold start asks again.
+const GUEST_KEY = "wbc_guest";
+
+export const rememberGuest = (on) => {
+  try {
+    if (on) sessionStorage.setItem(GUEST_KEY, "1");
+    else sessionStorage.removeItem(GUEST_KEY);
+  } catch { /* blocked storage — the tour just ends at the reload */ }
+};
+
+export const rememberedGuest = () => {
+  try { return sessionStorage.getItem(GUEST_KEY) === "1"; } catch { return false; }
+};
+
 let _latched = false;
 
 export const setGuestWrites = (on) => { _latched = !!on; };
