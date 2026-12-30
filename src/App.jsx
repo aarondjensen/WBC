@@ -119,6 +119,7 @@ const ScrambleScoring = lazy(() => import("./components/ScrambleScoring").then(m
 import { photoUploadsAllowed, uploadsDisabledReason } from "./lib/media";
 import { returningPlayers, returningLine } from "./lib/returningPlayers";
 import { WBC_LOGO, WBC_FAVICON, clampRounds, SIDE_GAME_KEYS, defaultTournamentName } from "./constants";
+import { UpdateBanner } from "./components/UpdateBanner";
 // firebase/messaging is NOT imported here — see the MODULE LOAD POLICY note in
 // lib/notifications.js. It is pulled in dynamically by the one effect that
 // listens for foreground pushes, so it stays out of the startup bundle (it is
@@ -3678,6 +3679,8 @@ export default function WBCApp() {
           </span>
         </div>
       )}
+
+      <UpdateBanner check={hasNewBundle} />
 
       {/* Pull-to-refresh indicator. The app logo (golfer) as a MASK rather
           than an <img>, the same technique the nav uses, so the silhouette can
