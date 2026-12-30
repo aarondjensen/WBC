@@ -507,7 +507,7 @@ describe("the CTP prompt", () => {
     // The wheel is null until it is spun, so Tag stays dead — a distance
     // nobody chose must never ride onto the card looking like one they did.
     expect(screen.getByText("Tag CTP").closest("button").disabled).toBe(true);
-    expect(screen.getByText(/Spin the wheel/)).toBeTruthy();
+    expect(screen.getByText(/Spin or tap the wheel/)).toBeTruthy();
   });
 
   // R3. The buy-in list lives in Betting, so a group used to tag a man who was

@@ -90,13 +90,23 @@ export const courseIdsOf = (rounds = [], extra = []) =>
 // Courses and their tee boxes are separate collections, and a round is scored
 // against the TEE's rating and slope rather than the course's — so nothing
 // can be worked out until they are stitched back together.
+// The imported years carry their one tee ON the course row and have nothing in
+// `tee_boxes`, so an empty collection must not wipe it — a director who reused
+// one of those courses got a card with no tees and so no handicaps. Imported
+// rows only: a course saved by the app never keeps tees of its own, and one
+// whose tees were all deleted should read as having none.
+export const teesFor = (course, tbRows = []) => {
+  const own = (tbRows || []).filter(t => t.course_id === course.id);
+  if (own.length) return own;
+  return course.imported_from ? (course.tee_boxes || []) : [];
+};
+
 export const stitchCourses = (cRows = [], tbRows = []) =>
   (cRows || []).map(c => ({
     ...c,
     hole_pars: c.hole_pars || [],
     hole_handicaps: c.hole_handicaps || [],
-    tee_boxes: (tbRows || [])
-      .filter(t => t.course_id === c.id)
+    tee_boxes: teesFor(c, tbRows)
       .map(t => ({
         name: t.name, color: t.color,
         rating: dec(t.rating), slope: int(t.slope),

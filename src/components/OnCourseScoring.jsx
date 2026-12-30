@@ -1687,7 +1687,10 @@ export function OnCourseScoring({ user, players, round, tRounds, courses, holeDa
                       style={{ height: "100%", overflowY: "scroll", scrollSnapType: "y mandatory", padding: `${(CTP_WHEEL_H - CTP_WHEEL_ITEM) / 2}px 0`, WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}
                     >
                       {Array.from({ length: CTP_MAX_FT }, (_, i) => i + 1).map(ft => (
-                        <div key={ft} style={{ height: CTP_WHEEL_ITEM, lineHeight: `${CTP_WHEEL_ITEM}px`, textAlign: "center", fontSize: ft === ctpFeet ? FS.title : FS.lead, fontWeight: ft === ctpFeet ? 800 : 700, color: ft === ctpFeet ? K.t1 : K.t3, scrollSnapAlign: "center" }}>
+                        // A tap picks the number too. The wheel parks on a
+                        // starting value, and without this a ball at exactly
+                        // that distance had to be scrolled away from and back.
+                        <div key={ft} onClick={() => { markTouched(); tapNudge(); setCtpFeet(ft); }} style={{ cursor: "pointer", height: CTP_WHEEL_ITEM, lineHeight: `${CTP_WHEEL_ITEM}px`, textAlign: "center", fontSize: ft === ctpFeet ? FS.title : FS.lead, fontWeight: ft === ctpFeet ? 800 : 700, color: ft === ctpFeet ? K.t1 : K.t3, scrollSnapAlign: "center" }}>
                           {ft}
                         </div>
                       ))}
@@ -1700,7 +1703,7 @@ export function OnCourseScoring({ user, players, round, tRounds, courses, holeDa
                   {/* Why the tag button is dead — surfaced instead of leaving it mysteriously grey */}
                   {!chosen && (
                     <div style={{ fontSize: FS.label, color: K.t3, textAlign: "center", marginBottom: 8, lineHeight: 1.4 }}>
-                      Spin the wheel to set how close {shortName(players.find(p => p.id === ctpPickPlayer)) || "they"} was.
+                      Spin or tap the wheel to set how close {shortName(players.find(p => p.id === ctpPickPlayer)) || "they"} was.
                     </div>
                   )}
                   {/* One line, whether the distance is longer or level. A tie
@@ -1911,7 +1914,9 @@ export function OnCourseScoring({ user, players, round, tRounds, courses, holeDa
           hole you are editing and how to get back to the live one. It was an
           inline strip above the cards, which scrolled away exactly when you
           were deepest into the thing it was warning you about. */}
-      {editingCompleted && (
+      {/* Not over a locked card: landing on a finished group turns edit mode on,
+          and somebody opening it only to attest has nothing they can edit. */}
+      {editingCompleted && !isSigned && !isGroupFinalized && (
         <HoleStateBar glyph="✎" label={`Editing hole ${currentHole + 1}`}>
           <button onClick={returnToPlay} style={holeBarBtn(K.acc)}>Hole {findNextIncompleteHole() + 1} →</button>
         </HoleStateBar>

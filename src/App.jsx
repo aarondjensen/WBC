@@ -59,7 +59,6 @@ import { registryRows, roundRows, courseIdsOf, stitchCourses, mergeCourses } fro
 import { getDefaultTee } from "./lib/defaultTee";
 import { teeBoxDocId, staleTeeBoxIds } from "./lib/teeEditor";
 import { missingTees } from "./lib/roundSetup";
-import { indexFor, matchHistoryName } from "./lib/handicap";
 import { groupKey as groupKeyOf, roundOfGroupKey, liveRound, roundFinalized, switchableGroups, groupProgress, unfinalizeKeys, isGroupKey } from "./lib/groupSwitch";
 import { AppHeader } from "./components/AppHeader";
 import { GroupSwitcher } from "./components/GroupSwitcher";
@@ -1383,56 +1382,18 @@ export default function WBCApp() {
     // have a roster yet", which is what the seeding below keys on — so it no
     // longer needs a one-shot read of its own to ask.
     //
-    // `rosterSeeded` keeps the seeding a one-time act. Without it, a director
-    // who legitimately empties the roster would have it re-filled from the
-    // registry on the very next snapshot.
+    // `storageLoaded` means "the roster has answered": `lb` is built from the
+    // roster, so that is exactly the question the leaderboard's empty state has
+    // to have answered before it can say "no scores yet" rather than flashing
+    // that at somebody mid-load.
     //
-    // It is also what `storageLoaded` means now: `lb` is built from the
-    // roster, so "the roster has answered" is exactly the question the
-    // leaderboard's empty state has to have answered before it can say "no
-    // scores yet" rather than flashing that at somebody mid-load.
-    let rosterSeeded = false;
-    unsubs.push(db.subscribe("tournament_players", [{ field: "tournament_id", op: "==", value: TOURNAMENT_ID }], (docs, _changes, meta) => {
+    // An empty roster is left empty. It used to be filled from the registry on
+    // the default edition, which was how the first year was bootstrapped; once
+    // a blank next year became the default it would have imported every golfer
+    // who ever played, from whichever phone opened it first.
+    unsubs.push(db.subscribe("tournament_players", [{ field: "tournament_id", op: "==", value: TOURNAMENT_ID }], (docs) => {
       setTPlayers(docs.map(r => ({ id: r.id, tournament_id: r.tournament_id, player_id: r.player_id, handicap_index: parseFloat(r.handicap_index) || 0, status: r.status || "active" })));
       setStorageLoaded(true);
-      // ONLY THE SERVER MAY SAY A ROSTER IS EMPTY. A cached snapshot arrives
-      // within a millisecond of the listener attaching and is empty whenever
-      // this phone has not synced this query before — a fresh install, a
-      // cleared browser, a device that has never opened this edition. Acting
-      // on that would rewrite the whole roster from the registry: every
-      // handicap the director typed replaced by a computed one, and everybody
-      // moved to inactive quietly restored.
-      if (meta?.fromCache) return;
-      if (docs.length || rosterSeeded || !isDefaultEdition()) return;
-      rosterSeeded = true;
-      // One-time bootstrap for the ORIGINAL edition only: lift the global
-      // player registry into a roster the first time this edition loads
-      // without one.
-      //
-      // Gated on isDefaultEdition() because a NEW edition legitimately has
-      // no roster — that is what "start blank" means. Without the guard,
-      // creating an empty 2027 and switching to it would silently import
-      // every golfer who has ever played, at index 0, and the director
-      // would have to work out which ones to delete.
-      // Seeded from the WBC Index, not from zero. The index computed off a
-      // golfer's own history is the source of truth for what they play
-      // off; a roster that starts everybody at scratch makes the director
-      // type fourteen numbers that the app already knows, and a missed one
-      // is a player scoring gross by accident. Admin can still override
-      // any of them — that is what the Index field there is for.
-      registryReady.then(playerRows => {
-        if (!playerRows?.length) return;
-        const seeded = playerRows.map(r => {
-          const hist = matchHistoryName(r);
-          const seedIdx = hist ? indexFor(hist, { override: r.index_override ?? null }).index : null;
-          return { id: docIds.tournamentPlayer(_e(), r.id), tournament_id: TOURNAMENT_ID, player_id: r.id, handicap_index: seedIdx ?? 0, status: "active" };
-        });
-        setTPlayers(seeded);
-        // One commit, not fourteen: the listener above republishes on every
-        // one of them, so a per-row loop paints the roster filling in a name
-        // at a time. See db.upsertMany.
-        return db.upsertMany("tournament_players", seeded);
-      }).catch(e => console.error("Roster bootstrap failed:", e));
     }, () => setStorageLoaded(true)));
 
     // Whether photo uploads are switched on. One tiny document, subscribed
@@ -2116,15 +2077,24 @@ export default function WBCApp() {
       // launch has a time on it before anything re-runs. See lib/playerActivity.
       method, claimedAt: Date.now(), lastLoginAt: Date.now(),
     };
-    setClaims(prev => ({ ...prev, [fb.uid]: player.id }));
-    setClaimBusyId(null);
-    setClaimState(null);
-    setUser({ id: player.id, name: player.name, isDirector: isDirectorAccount(membership) });
     // The only record written is the uid→player_id claim (wbc_users). We do NOT
     // stamp the email onto the shared players profile — emails are never
     // collected ahead of time or stored on tournament profiles; a player simply
     // picks their name at sign-in.
-    await db.upsert(USERS_COLLECTION, rec).catch(e => console.warn("[claim] wbc_users write failed", e));
+    //
+    // Written BEFORE the app is told who this is. The rules work out whose
+    // market book a phone may read from this document, so subscribing to it
+    // first gets refused, and a refused listener is not retried until the next
+    // launch. Capped, so a bad signal delays the claim screen rather than
+    // holding somebody on it — the write stays queued either way.
+    await Promise.race([
+      db.upsert(USERS_COLLECTION, rec),
+      new Promise(resolve => setTimeout(resolve, 6000)),
+    ]).catch(e => console.warn("[claim] wbc_users write failed", e));
+    setClaims(prev => ({ ...prev, [fb.uid]: player.id }));
+    setClaimBusyId(null);
+    setClaimState(null);
+    setUser({ id: player.id, name: player.name, isDirector: isDirectorAccount(membership) });
     // `membership` is read for the isDirector seed above. Only ever called
     // from the claim screen's onClick, so a changing identity costs nothing.
   }, [membership]);
@@ -3477,6 +3447,7 @@ export default function WBCApp() {
       <ClaimScreen
         fbUser={fbUser}
         candidates={claimState.candidates}
+        rosterEmpty={activePlayers.length + marketOnly.length === 0}
         busyId={claimBusyId}
         // A director writes through a lock, so the notice is not for them —
         // it would be telling somebody the door is shut while they are
