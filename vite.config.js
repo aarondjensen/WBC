@@ -1,11 +1,29 @@
+/* global process */
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { sentryVitePlugin } from '@sentry/vite-plugin'
+
+// Readable crash reports: with all three SENTRY_ variables set (Vercel), the build uploads its
+// source maps to Sentry and deletes them from dist. Unset, the build is unchanged.
+const { SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT, VERCEL_GIT_COMMIT_SHA: release = '' } = process.env
+const uploadMaps = !!(SENTRY_AUTH_TOKEN && SENTRY_ORG && SENTRY_PROJECT)
+const sentryUpload = uploadMaps ? [sentryVitePlugin({
+  org: SENTRY_ORG,
+  project: SENTRY_PROJECT,
+  authToken: SENTRY_AUTH_TOKEN,
+  release: release ? { name: release } : undefined,
+  sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map'] },
+  telemetry: false,
+})] : []
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), ...sentryUpload],
+  // The build's commit, so a report says which deploy it came from.
+  define: { 'import.meta.env.VITE_RELEASE': JSON.stringify(release) },
   build: {
+    sourcemap: uploadMaps ? 'hidden' : false,
     rollupOptions: {
       output: {
         // ── Splitting the vendor code out of the app's ──
@@ -64,6 +82,9 @@ export default defineConfig({
           // name of its own it landed straight back in `firebase` below and
           // every phone fetched it to open a leaderboard.
           if (/[\\/]node_modules[\\/](@firebase|firebase)[\\/]functions[\\/]/.test(id)) return "firebase-functions";
+          // Crash reporting, fetched only when a DSN is configured (lib/errorReport).
+          // In `vendor` it would load at startup.
+          if (/[\\/]node_modules[\\/]@sentry(-internal)?[\\/]/.test(id)) return "sentry";
           if (/[\\/]node_modules[\\/](@firebase|firebase|idb)[\\/]/.test(id)) return "firebase";
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "react";
           return "vendor";

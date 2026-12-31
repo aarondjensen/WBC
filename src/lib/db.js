@@ -37,6 +37,7 @@ import {
 import { _db, _auth } from "../firebase";
 import { createWriteTracker } from "./connection";
 import { writesBlocked } from "./guestMode";
+import { reportError } from "./errorReport";
 
 // ── Writes handed over but not yet acknowledged ──
 // Every write below is registered here on its way out. See lib/connection for
@@ -109,7 +110,7 @@ export const db = {
     try {
       await writes.track(setDoc(doc(_db, col, String(data.id)), data, { merge: true }), col);
       return data;
-    } catch(e) { console.error("db.upsert error:", col, e); return null; }
+    } catch(e) { console.error("db.upsert error:", col, e); reportError(e, { source: "write-failed", op: "upsert", col }); return null; }
   },
   // Write many rows as ONE commit. A `for (const r of rows) await upsert(r)`
   // loop is not just N round trips — every commit fires the collection's
@@ -129,7 +130,7 @@ export const db = {
         await writes.track(batch.commit(), col);
       }
       return true;
-    } catch(e) { console.error("db.upsertMany error:", col, e); return null; }
+    } catch(e) { console.error("db.upsertMany error:", col, e); reportError(e, { source: "write-failed", op: "upsertMany", col }); return null; }
   },
   // Write a set of rows and delete another set in the SAME commit. Doing it as
   // a delete followed by writes means the collection is briefly missing
@@ -156,7 +157,7 @@ export const db = {
         await writes.track(batch.commit(), col);
       }
       return true;
-    } catch(e) { console.error("db.replaceMany error:", col, e); return null; }
+    } catch(e) { console.error("db.replaceMany error:", col, e); reportError(e, { source: "write-failed", op: "replaceMany", col }); return null; }
   },
   delete: async (col, filters = []) => {
     if (refuseGuestWrite()) return true;
@@ -170,12 +171,12 @@ export const db = {
         await writes.track(batch.commit(), col);
       }
       return true;
-    } catch(e) { console.error("db.delete error:", col, e); return null; }
+    } catch(e) { console.error("db.delete error:", col, e); reportError(e, { source: "write-failed", op: "delete", col }); return null; }
   },
   deleteDoc: async (col, id) => {
     if (refuseGuestWrite()) return true;
     try { await writes.track(deleteDoc(doc(_db, col, String(id))), col); return true; }
-    catch(e) { console.error("db.deleteDoc error:", col, e); return null; }
+    catch(e) { console.error("db.deleteDoc error:", col, e); reportError(e, { source: "write-failed", op: "deleteDoc", col }); return null; }
   },
   // `onError` is optional and exists for the one caller that has to know the
   // difference between "not answered yet" and "answered no": the roster

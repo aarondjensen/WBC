@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { Component } from 'react'
 import './index.css'
 import App from './App.jsx'
+import { initErrorReporting, reportError } from './lib/errorReport.js'
 
 // The safe-area diagnostic that used to sit here is gone — it was labelled
 // TEMPORARY, the header sits correctly now, and it ran on every launch:
@@ -35,6 +36,7 @@ class RootErrorBoundary extends Component {
     this.setState({ info });
     // Surface to the remote-inspector console too.
     console.error("[WBC crash]", error, info?.componentStack);
+    reportError(error, { source: "error-boundary" });
   }
   render() {
     if (!this.state.error) return this.props.children;
@@ -73,3 +75,5 @@ createRoot(document.getElementById('root')).render(
     <App />
   </RootErrorBoundary>
 )
+
+initErrorReporting({ release: import.meta.env.VITE_RELEASE || undefined, platform: window.Capacitor?.getPlatform?.() || 'web' })
